@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GroundSet — Live Decision Sandbox · BPOptima</title>
+<style>
+  :root{
+    --bg:#080a0f;
+    --panel:#0f131b;
+    --panel-2:#131924;
+    --line:#1e2633;
+    --line-2:#28323f;
+    --ink:#e7ecf3;
+    --ink-dim:#9aa6b6;
+    --ink-faint:#5f6b7c;
+    --accent:#3ddc97;      /* deterministic / verified green */
+    --accent-dim:#1c8f63;
+    --amber:#f2b544;
+    --red:#ff5d5d;
+    --blue:#5b9dff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+
+  /* ---------- top bar ---------- */
+  header.top{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(8,10,15,.86);backdrop-filter:blur(8px);z-index:20}
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.2px}
+  .logo{width:22px;height:22px;border-radius:5px;background:
+     conic-gradient(from 210deg,var(--accent),#2b6cff 55%,var(--accent));box-shadow:0 0 0 1px #ffffff14 inset}
+  .brand small{color:var(--ink-faint);font-weight:500}
+  .top nav{display:flex;gap:22px;font-size:13.5px;color:var(--ink-dim)}
+  .top nav span{opacity:.75}
+  .req{border:1px solid var(--line-2);padding:7px 13px;border-radius:7px;font-size:13px;color:var(--ink)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:52px 0 26px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:16px}
+  .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  h1{font-size:38px;line-height:1.12;margin:0 0 14px;letter-spacing:-.5px;max-width:760px}
+  h1 em{font-style:normal;color:var(--ink-dim)}
+  .sub{color:var(--ink-dim);font-size:16.5px;line-height:1.55;max-width:620px;margin:0}
+  .metrics{display:flex;gap:30px;margin-top:26px;flex-wrap:wrap}
+  .metric b{font-family:var(--mono);font-size:19px;color:var(--ink)}
+  .metric span{display:block;font-size:12.5px;color:var(--ink-faint);margin-top:3px}
+
+  /* ---------- sandbox ---------- */
+  .lab{padding:30px 0 70px}
+  .labhead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+  .labhead h2{font-size:15px;margin:0;letter-spacing:.02em}
+  .labhead p{margin:0;color:var(--ink-faint);font-size:13px;max-width:520px}
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .card h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:0;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
+
+  /* left: sample chooser + raw doc */
+  .samples{padding:12px}
+  .sample{width:100%;text-align:left;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+     border-radius:9px;padding:11px 12px;margin-bottom:9px;cursor:pointer;transition:.15s;display:flex;gap:10px;align-items:flex-start}
+  .sample:hover{border-color:var(--line-2)}
+  .sample.active{border-color:var(--accent-dim);background:#0f1b17;box-shadow:0 0 0 1px var(--accent-dim) inset}
+  .sample .fi{font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-top:2px}
+  .sample .t{font-size:13.5px;font-weight:600;margin-bottom:2px}
+  .sample .d{font-size:12px;color:var(--ink-dim);line-height:1.4}
+
+  .raw{margin:2px 12px 12px;background:#0b0e14;border:1px dashed var(--line-2);border-radius:9px;padding:13px;
+     font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);white-space:pre-wrap;line-height:1.55;max-height:230px;overflow:auto}
+  .raw .lbl{color:var(--ink-faint)}
+  .raw mark{background:transparent;color:var(--accent);border-bottom:1px solid var(--accent-dim)}
+
+  .run{margin:0 12px 12px;display:flex;gap:10px}
+  .btn{flex:1;border:none;border-radius:9px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+  .btn-primary{background:var(--accent);color:#04120c}
+  .btn-primary:disabled{opacity:.45;cursor:not-allowed}
+  .btn-ghost{flex:0 0 auto;background:transparent;color:var(--ink-dim);border:1px solid var(--line-2)}
+
+  /* right: pipeline */
+  .pipe{padding:16px;min-height:520px}
+  .stages{display:flex;gap:10px;margin-bottom:18px}
+  .stage{flex:1;border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:var(--panel-2);position:relative;overflow:hidden}
+  .stage .n{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);letter-spacing:.1em}
+  .stage .s{font-weight:600;font-size:14px;margin-top:4px}
+  .stage .st{font-size:11.5px;color:var(--ink-faint);margin-top:3px;font-family:var(--mono)}
+  .stage.run{border-color:var(--blue)}
+  .stage.done{border-color:var(--accent-dim)}
+  .stage.done .st{color:var(--accent)}
+  .stage .bar{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--blue);transition:width .5s linear}
+  .stage.done .bar{width:100%;background:var(--accent)}
+
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:430px;color:var(--ink-faint);text-align:center;gap:10px}
+  .empty svg{opacity:.5}
+
+  .out{display:none}
+  .out.show{display:block;animation:fade .4s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .block{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden}
+  .block > .bh{display:flex;align-items:center;gap:9px;padding:10px 13px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+  .block > .bh .tag{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);text-transform:none;letter-spacing:0}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:20px;border:1px solid var(--line-2)}
+  .chip.v{color:var(--accent);border-color:var(--accent-dim)}
+
+  table.fields{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+  table.fields td{padding:9px 13px;border-bottom:1px solid var(--line)}
+  table.fields tr:last-child td{border-bottom:none}
+  table.fields .k{color:var(--ink-dim);width:44%}
+  table.fields .val{color:var(--ink)}
+  table.fields .conf{color:var(--ink-faint);text-align:right;font-size:11px}
+  table.fields .src{color:var(--blue);font-size:10.5px}
+
+  .rules{padding:6px 0}
+  .rule{display:flex;align-items:center;gap:11px;padding:9px 13px;font-family:var(--mono);font-size:12.5px;border-bottom:1px solid var(--line)}
+  .rule:last-child{border-bottom:none}
+  .rule .rid{color:var(--ink-faint);font-size:11px;flex:0 0 78px}
+  .rule .rt{color:var(--ink-dim);flex:1}
+  .rule .rv{font-size:11px;letter-spacing:.06em}
+  .rule.pass .rv{color:var(--accent)}
+  .rule.fail .rv{color:var(--red)}
+  .rule.fired{background:#10160f}
+  .rule.fired .rt{color:var(--ink)}
+  .rule .fired-tag{color:var(--amber);font-size:10px;border:1px solid #5a4a1e;border-radius:5px;padding:1px 5px}
+
+  .decision{display:flex;align-items:center;gap:16px;padding:16px}
+  .verdict{font-family:var(--mono);font-weight:700;font-size:20px;padding:10px 16px;border-radius:9px;letter-spacing:.02em}
+  .verdict.approve{color:var(--accent);background:#0d1b14;border:1px solid var(--accent-dim)}
+  .verdict.refer{color:var(--amber);background:#1b1608;border:1px solid #5a4a1e}
+  .verdict.decline{color:var(--red);background:#1c0e0e;border:1px solid #5a2020}
+  .decision .rt{font-size:13px;color:var(--ink-dim);line-height:1.5}
+  .decision .rt b{color:var(--ink)}
+
+  pre.audit{margin:0;padding:14px;font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--ink-dim);overflow:auto;max-height:280px;background:#0b0e14}
+  pre.audit .key{color:var(--blue)}
+  pre.audit .str{color:var(--accent)}
+  pre.audit .num{color:var(--amber)}
+  .audit-actions{display:flex;gap:9px;padding:11px 13px;border-top:1px solid var(--line)}
+  .audit-actions button{background:transparent;border:1px solid var(--line-2);color:var(--ink-dim);font-size:12px;padding:6px 11px;border-radius:7px;cursor:pointer;font-family:var(--sans)}
+
+  .det{display:flex;align-items:center;gap:9px;margin-top:2px;padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);font-size:12.5px;color:var(--ink-dim)}
+  .det b{color:var(--accent)}
+  .det.flash{animation:flash 1.1s ease}
+  @keyframes flash{0%{border-color:var(--accent)}100%{border-color:var(--line)}}
+
+  footer{border-top:1px solid var(--line);color:var(--ink-faint);font-size:12.5px;padding:22px 0}
+  footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .note{font-size:12px;color:var(--ink-faint);font-family:var(--mono)}
+  .cursor{display:inline-block;width:7px;height:14px;background:var(--accent);margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="logo"></span> BPOptima <small>· GroundSet™</small></div>
+    <nav><span>How it works</span><span>Industries</span><span>Model family</span><span>Founder</span></nav>
+    <div class="req">Request walkthrough</div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="kicker"><span class="dot"></span> Live decision sandbox</div>
+    <h1>Don't take "deterministic and auditable" on faith. <em>Watch it decide.</em></h1>
+    <p class="sub">Drop a real, messy credit application into GroundSet. See it read the evidence into
+    structured data, apply <em>your own</em> deterministic rules, and route a decision — with the exact
+    audit record it would write in your VPC.</p>
+    <div class="metrics">
+      <div class="metric"><b>99%</b><span>field extraction accuracy</span></div>
+      <div class="metric"><b>&lt;100ms</b><span>decision latency</span></div>
+      <div class="metric"><b>0</b><span>data leaves your VPC</span></div>
+      <div class="metric"><b>100%</b><span>decisions with an audit trail</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="lab">
+  <div class="wrap">
+    <div class="labhead">
+      <div>
+        <h2>Credit approval · consumer unsecured loan</h2>
+      </div>
+      <p>Same input, same rules, same output — every time. Pick an application to run it through the engine.</p>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT -->
+      <div class="card">
+        <h3>1 · Incoming application</h3>
+        <div class="samples" id="samples"></div>
+        <pre class="raw" id="raw"></pre>
+        <div class="run">
+          <button class="btn btn-primary" id="runBtn" disabled>Run decision →</button>
+          <button class="btn btn-ghost" id="resetBtn">Reset</button>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="card">
+        <h3>2 · GroundSet pipeline</h3>
+        <div class="pipe">
+          <div class="stages">
+            <div class="stage" id="s-understand">
+              <div class="n">01 · GROUNDSET-VISION + LOGIC</div>
+              <div class="s">Understand</div>
+              <div class="st" id="st-understand">idle</div>
+              <div class="bar"></div>
+            </div>
+            <div class="stage" id="s-decide">
+              <div class="n">02 · DETERMINISTIC RULESET</div>
+              <div class="s">Decide</div>
+              <div class="st" id="st-decide">idle</div>
+              <div class="bar"></div>
+            </div>
+            <div class="stage" id="s-route">
+              <div class="n">03 · GROUNDSET-ROUTER</div>
+              <div class="s">Route</div>
+              <div class="st" id="st-route">idle</div>
+              <div class="bar"></div>
+            </div>
+          </div>
+
+          <div class="empty" id="empty">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            <div>Select an application and run it<br>to see the decision unfold.</div>
+          </div>
+
+          <div class="out" id="out">
+            <!-- UNDERSTAND -->
+            <div class="block">
+              <div class="bh">Extracted structured data <span class="chip v">✓ grounded in source</span><span class="tag" id="ex-model">groundset-vision v3.2</span></div>
+              <table class="fields" id="fields"></table>
+            </div>
+            <!-- DECIDE -->
+            <div class="block">
+              <div class="bh">Deterministic rule evaluation <span class="tag" id="rs-id">ruleset: credit-unsecured@v4</span></div>
+              <div class="rules" id="rules"></div>
+            </div>
+            <!-- ROUTE -->
+            <div class="block">
+              <div class="bh">Decision &amp; routing</div>
+              <div class="decision">
+                <div class="verdict" id="verdict">—</div>
+                <div class="rt" id="route-text"></div>
+              </div>
+            </div>
+            <div class="det" id="det">
+              <span>⚖︎</span><div>This outcome is <b>reproducible</b>. Re-run the same file and GroundSet returns byte-identical fields, the same fired rule, and the same route — no sampling, no drift. <span id="hashline"></span></div>
+            </div>
+            <!-- AUDIT -->
+            <div class="block" style="margin-top:14px">
+              <div class="bh">Audit record written <span class="tag">append-only · signed</span></div>
+              <pre class="audit" id="audit"></pre>
+              <div class="audit-actions">
+                <button id="dlBtn">↓ Download audit JSON</button>
+                <button id="rerunBtn">↻ Re-run (prove determinism)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="note" style="margin-top:16px">Scripted demo over three canned applications. The real GroundSet engine runs inside the client's VPC on models they own; nothing shown here calls an external API.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>BPOptima · Sovereign Decision Infrastructure</span>
+    <span>Prototype · FDE take-home</span>
+  </div>
+</footer>
+
+<script>
+/* ---------------- canned data ---------------- */
+const SAMPLES = [
+  {
+    id:"APP-88213",
+    file:"application_88213.eml",
+    title:"Priya Nair · ₹8L unsecured",
+    desc:"Salaried, clean file. Attachments: pay slips + bank statement.",
+    raw:`From: priya.nair@gmail.com
+Subject: Loan application - personal
+--
+Hi, applying for the ₹8,00,000 personal loan over 36 months.
+I've been at <mark>Zenq Analytics</mark> for 4 yrs as a Sr. Analyst.
+Take-home is about <mark>1.4 lakh a month</mark>. Attaching last 3 payslips
+and my HDFC statement. Only EMI I have is a bike loan, ~<mark>4,200/mo</mark>.
+No other debts. DOB 12 Aug 1994.
+-- attachment: payslip_apr.pdf, payslip_may.pdf, hdfc_stmt.pdf --`,
+    fields:[
+      ["applicant.name","Priya Nair","0.99","payslip_apr.pdf"],
+      ["employment.tenure_months","48","0.97","payslip · statement"],
+      ["income.net_monthly","₹1,40,000","0.98","3× payslip avg"],
+      ["obligations.existing_emi","₹4,200","0.96","hdfc_stmt.pdf"],
+      ["loan.amount","₹8,00,000","1.00","email body"],
+      ["loan.tenure_months","36","1.00","email body"],
+      ["derived.dti_ratio","0.34","—","computed"],
+      ["derived.foir","0.31","—","computed"]
+    ],
+    rules:[
+      ["CR-001","KYC identity fields resolved","pass",false],
+      ["CR-004","Income documented ≥ 3 months","pass",false],
+      ["CR-007","FOIR (incl. new EMI) ≤ 0.50","pass",false],
+      ["CR-011","DTI ≤ 0.40","pass",false],
+      ["CR-014","Employment tenure ≥ 12 months","pass",false],
+      ["CR-020","All hard gates cleared → AUTO-APPROVE","pass",true]
+    ],
+    verdict:"approve", verdictLabel:"APPROVE",
+    route:`<b>Auto-approved</b> at ₹8,00,000 / 36 mo. Routed to <b>Disbursement queue</b>. No human review required — every hard gate cleared deterministically.`,
+    hash:"a7f3c1"
+  },
+  {
+    id:"APP-88240",
+    file:"application_88240.eml",
+    title:"Rohit Mehta · ₹5L unsecured",
+    desc:"Self-employed, thin file. One document missing → needs a human.",
+    raw:`From: rmehta.trades@outlook.com
+Subject: personal loan 5 lakh
+--
+Need ₹5,00,000. I run my own trading business since 2021.
+Income varies, roughly <mark>90k–1.3L</mark> depending on month.
+Attaching 2 months bank statement. GST returns I can send later.
+No current loans.
+-- attachment: statement_may.pdf, statement_jun.pdf --`,
+    fields:[
+      ["applicant.name","Rohit Mehta","0.98","statement_may.pdf"],
+      ["employment.type","self_employed","0.95","email body"],
+      ["income.net_monthly","₹90,000–1,30,000","0.61","2× statement"],
+      ["income.stability","variable · high_variance","0.88","statement analysis"],
+      ["obligations.existing_emi","₹0","0.93","statements"],
+      ["loan.amount","₹5,00,000","1.00","email body"],
+      ["docs.income_proof_months","2","1.00","attachment count"],
+      ["docs.gst_returns","MISSING","1.00","not provided"]
+    ],
+    rules:[
+      ["CR-001","KYC identity fields resolved","pass",false],
+      ["CR-004","Income documented ≥ 3 months","fail",true],
+      ["CR-007","FOIR (incl. new EMI) ≤ 0.50","pass",false],
+      ["CR-011","DTI ≤ 0.40","pass",false],
+      ["CR-018","Income confidence ≥ 0.80","fail",false],
+      ["CR-030","Soft gate failed, no hard decline → REFER","pass",false]
+    ],
+    verdict:"refer", verdictLabel:"REFER TO HUMAN",
+    route:`<b>Referred to underwriter</b> (queue: SME-manual). Two soft gates failed — under-documented income and missing GST returns. The engine does <b>not</b> guess; it hands a credit officer the exact gaps to resolve.`,
+    hash:"b2e0d9"
+  },
+  {
+    id:"APP-88301",
+    file:"application_88301.eml",
+    title:"Arjun Rao · ₹12L unsecured",
+    desc:"High leverage. Hard gate breached → deterministic decline.",
+    raw:`From: arjun.rao88@gmail.com
+Subject: Loan
+--
+Applying for ₹12,00,000 over 24 months.
+Salaried at <mark>Nyx Retail</mark>, take-home <mark>1.1 lakh/month</mark>.
+Existing EMIs: home loan <mark>38,000</mark>, car <mark>19,000</mark>,
+two credit-card EMIs about <mark>11,000</mark> total. DOB 03 Mar 1990.
+-- attachment: salary_slip.pdf, cibil_pull.pdf --`,
+    fields:[
+      ["applicant.name","Arjun Rao","0.99","salary_slip.pdf"],
+      ["employment.tenure_months","31","0.96","salary_slip.pdf"],
+      ["income.net_monthly","₹1,10,000","0.98","salary_slip.pdf"],
+      ["obligations.existing_emi","₹68,000","0.97","cibil_pull.pdf"],
+      ["loan.amount","₹12,00,000","1.00","email body"],
+      ["loan.tenure_months","24","1.00","email body"],
+      ["derived.new_emi_est","₹55,300","—","computed @14.5%"],
+      ["derived.foir","1.12","—","computed"]
+    ],
+    rules:[
+      ["CR-001","KYC identity fields resolved","pass",false],
+      ["CR-004","Income documented ≥ 3 months","pass",false],
+      ["CR-007","FOIR (incl. new EMI) ≤ 0.50","fail",true],
+      ["CR-011","DTI ≤ 0.40","fail",false],
+      ["CR-014","Employment tenure ≥ 12 months","pass",false],
+      ["CR-041","Hard gate CR-007 breached → AUTO-DECLINE","pass",true]
+    ],
+    verdict:"decline", verdictLabel:"DECLINE",
+    route:`<b>Auto-declined.</b> Post-loan FOIR of <b>1.12</b> exceeds the 0.50 hard ceiling — obligations would outrun income. Routed to <b>Adverse-action letter</b> with rule CR-007 cited as the statutory reason.`,
+    hash:"c9a4f7"
+  }
+];
+
+/* ---------------- state ---------------- */
+let selected = null;
+const $ = s => document.querySelector(s);
+const el = (t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e;};
+
+/* build sample list */
+const sc = $("#samples");
+SAMPLES.forEach((s,i)=>{
+  const b = el("button","sample");
+  b.innerHTML = `<div class="fi">▤</div><div><div class="t">${s.title}</div><div class="d">${s.desc}</div>
+    <div class="fi" style="margin-top:5px">${s.file} · ${s.id}</div></div>`;
+  b.onclick = ()=>select(i);
+  sc.appendChild(b);
+});
+
+function select(i){
+  selected = SAMPLES[i];
+  [...sc.children].forEach((c,j)=>c.classList.toggle("active",j===i));
+  $("#raw").innerHTML = selected.raw;
+  $("#runBtn").disabled = false;
+  resetPipeline();
+}
+
+function resetPipeline(){
+  $("#out").classList.remove("show");
+  $("#empty").style.display="flex";
+  ["understand","decide","route"].forEach(k=>{
+    const st=$("#s-"+k); st.classList.remove("run","done");
+    $("#st-"+k).textContent="idle";
+  });
+}
+
+$("#resetBtn").onclick = ()=>{
+  selected=null; $("#runBtn").disabled=true; $("#raw").innerHTML="";
+  [...sc.children].forEach(c=>c.classList.remove("active"));
+  resetPipeline();
+};
+
+/* ---------------- run pipeline ---------------- */
+async function run(){
+  if(!selected) return;
+  $("#runBtn").disabled = true;
+  resetPipeline();
+  const s = selected;
+
+  // stage 1 understand
+  await stage("understand","reading evidence…","4 sources · 8 fields");
+  // stage 2 decide
+  await stage("decide","evaluating ruleset…", s.rules.length+" rules");
+  // stage 3 route
+  await stage("route","routing decision…", s.verdictLabel);
+
+  renderOutput(s);
+  $("#runBtn").disabled = false;
+}
+
+function stage(key,runMsg,doneMsg){
+  return new Promise(res=>{
+    const st=$("#s-"+key); st.classList.add("run"); $("#st-"+key).textContent=runMsg;
+    setTimeout(()=>{ st.classList.remove("run"); st.classList.add("done"); $("#st-"+key).textContent=doneMsg; res(); }, 760);
+  });
+}
+
+function renderOutput(s){
+  $("#empty").style.display="none";
+  // fields
+  const ft=$("#fields"); ft.innerHTML="";
+  s.fields.forEach(([k,v,c,src])=>{
+    const tr=el("tr");
+    const conf = c==="—" ? `<span class="conf">derived</span>` : `<span class="conf">conf ${c}</span>`;
+    tr.innerHTML=`<td class="k">${k}</td><td class="val">${v}<div class="src">↳ ${src}</div></td><td>${conf}</td>`;
+    ft.appendChild(tr);
+  });
+  // rules
+  const rl=$("#rules"); rl.innerHTML="";
+  s.rules.forEach(([id,txt,res,fired])=>{
+    const r=el("div","rule "+res+(fired?" fired":""));
+    const mark = res==="pass"?"● PASS":"○ FAIL";
+    r.innerHTML=`<span class="rid">${id}</span><span class="rt">${txt}</span>
+      ${fired?'<span class="fired-tag">DECISIVE</span>':''}<span class="rv">${mark}</span>`;
+    rl.appendChild(r);
+  });
+  // verdict
+  const vd=$("#verdict"); vd.className="verdict "+s.verdict; vd.textContent=s.verdictLabel;
+  $("#route-text").innerHTML=s.route;
+  $("#hashline").innerHTML = `Decision digest <code style="color:var(--ink)">sha256:${s.hash}…</code>`;
+  // audit
+  $("#audit").innerHTML = auditJSON(s);
+  $("#det").classList.remove("flash"); void $("#det").offsetWidth; $("#det").classList.add("flash");
+  $("#out").classList.add("show");
+}
+
+function auditJSON(s){
+  const now = new Date().toISOString();
+  const firedRule = s.rules.find(r=>r[3]) || s.rules[s.rules.length-1];
+  const o = {
+    audit_id: "aud_"+s.hash+"a1",
+    application_id: s.id,
+    decision: s.verdictLabel,
+    decided_at: now,
+    engine: "groundset-router",
+    ruleset: "credit-unsecured@v4",
+    inputs_digest: "sha256:"+s.hash+"e5b2",
+    models: { extraction:"groundset-vision@3.2", policy:"groundset-logic@2.7" },
+    decisive_rule: { id: firedRule[0], statement: firedRule[1] },
+    fields: Object.fromEntries(s.fields.map(f=>[f[0], f[1]])),
+    human_review: s.verdict==="refer",
+    reproducible: true,
+    deployment: "client-vpc · no external egress"
+  };
+  return colorJSON(o);
+}
+function colorJSON(o){
+  let j = JSON.stringify(o,null,2);
+  j = j.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  j = j.replace(/"([^"]+)":/g,'<span class="key">"$1"</span>:');
+  j = j.replace(/: "([^"]*)"/g,': <span class="str">"$1"</span>');
+  j = j.replace(/: (true|false|\d+\.?\d*)/g,': <span class="num">$1</span>');
+  return j;
+}
+
+/* download */
+$("#dlBtn").onclick = ()=>{
+  if(!selected) return;
+  const now = new Date().toISOString();
+  const firedRule = selected.rules.find(r=>r[3]);
+  const o = {audit_id:"aud_"+selected.hash+"a1",application_id:selected.id,decision:selected.verdictLabel,
+    decided_at:now,ruleset:"credit-unsecured@v4",decisive_rule:{id:firedRule[0],statement:firedRule[1]},
+    fields:Object.fromEntries(selected.fields.map(f=>[f[0],f[1]])),reproducible:true};
+  const blob=new Blob([JSON.stringify(o,null,2)],{type:"application/json"});
+  const a=el("a"); a.href=URL.createObjectURL(blob); a.download=`audit_${selected.id}.json`; a.click();
+};
+$("#rerunBtn").onclick = run;
+$("#runBtn").onclick = run;
+
+/* preselect first for instant demo */
+select(0);
+</script>
+</body>
+</html>
